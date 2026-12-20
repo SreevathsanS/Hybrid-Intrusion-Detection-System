@@ -1,3 +1,5 @@
+import logging
+import queue
 import json
 import os
 import time
@@ -21,13 +23,15 @@ class AttackLogger:
         self.lock = threading.RLock()
 
         # Ensure directory exists
-        os.makedirs(os.path.dirname(self.log_file), exist_ok=True)
+        os.makedirs(os.path.dirname(self.log_file) or ".", exist_ok=True)
+        self.pending = queue.Queue(maxsize=256)
+        self.worker = threading.Thread(target=self._submit, daemon=True)
+        self.worker.start()
 
     # ---------------------------------------------------------
     # Log Completed Attack Session
     # ---------------------------------------------------------
     def log_session(self, session):
-        from blockchain_module.scripts.realtime_store_log import store_realtime_log
         attack_record = {
             "timestamp": time.strftime(
                 "%Y-%m-%dT%H:%M:%S",
@@ -48,12 +52,35 @@ class AttackLogger:
             except Exception as e:
                 print("[ATTACK LOGGER ERROR - FILE]", e)
 
-        # 2️⃣ Send to blockchain (CALL YOUR OLD SCRIPT)
         try:
-            tx_hash = store_realtime_log(attack_record)
-            attack_record["tx_hash"] = tx_hash
-        except Exception as e:
-            print("[BLOCKCHAIN ERROR]", e)
-
+            self.pending.put_nowait(dict(attack_record))
+        except queue.Full:
+            logging.error("Chain queue full, skipping submission for %s", session["ip"])
         return attack_record
 
+    def _submit(self):
+        while True:
+            event = self.pending.get()
+            try:
+                if event is None:
+                    return
+                submit = self.blockchain_logger
+                if submit is None:
+                    from blockchain_module.scripts.realtime_store_log import store_realtime_log
+                    submit = store_realtime_log
+                tx = submit(event)
+                if tx:
+                    logging.info("Session %s stored in transaction %s", event["src_ip"], tx)
+            except Exception:
+                logging.exception("Chain submission failed for %s", event["src_ip"])
+            finally:
+                self.pending.task_done()
+
+    def close(self):
+        try:
+            self.pending.put_nowait(None)
+        except queue.Full:
+            logging.warning("Chain backlog at shutdown")
+        self.worker.join(timeout=3)
+        if self.worker.is_alive():
+            logging.warning("Chain submissions still pending at shutdown")

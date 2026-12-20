@@ -83,6 +83,7 @@ class BlockManager:
         now = time.time()
 
         with self.lock:
+            self.cooldown_ips = {ip: until for ip, until in self.cooldown_ips.items() if until > now}
             expired = [
                 ip for ip, data in self.blocked_ips.items()
                 if now >= data["unblock_time"]
@@ -141,8 +142,8 @@ class BlockManager:
             if self.flow_manager:
                 with self.flow_manager.lock:
                     keys_to_delete = [
-                        k for k in self.flow_manager.flow_table
-                        if k[0] == ip  # src_ip is first element of flow key tuple
+                        k for k, flow in self.flow_manager.flow_table.items()
+                        if flow["origin"][0] == ip
                     ]
                     for k in keys_to_delete:
                         del self.flow_manager.flow_table[k]

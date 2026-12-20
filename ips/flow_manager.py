@@ -107,7 +107,7 @@ class FlowManager:
             ):
                 flow["ml_checked"] = True
 
-                print("ML TRIGGERED FOR FLOW:", key)
+                logging.debug("ML triggered for flow %s", key)
 
                 features = self._extract_features(flow)
                 return key, features

@@ -184,6 +184,7 @@ def shutdown_handler(signum=None, frame=None):
         pass
 
     remove_nfqueue_rule()
+    attack_logger.close()
     sys.exit(0)
 
 
@@ -283,7 +284,7 @@ if __name__ == "__main__":
         confidence_threshold=0.85
     )
 
-    host_aggregator = HostAggregator(window_size=10)
+    host_aggregator = HostAggregator(window_size=10, stride=10)
 
     expiry_engine = ExpiryEngine(
         flow_manager,
@@ -291,6 +292,7 @@ if __name__ == "__main__":
         volumetric_engine,
         block_manager,
         attack_session_manager=attack_session_manager,
+        host_aggregator=host_aggregator,
         interval=SCAN_INTERVAL
     )
 

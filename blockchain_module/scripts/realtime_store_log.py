@@ -12,61 +12,23 @@ BLOCKCHAIN_COOLDOWN =10  # seconds per IP per attack
 # CONNECT TO GANACHE
 # ------------------------------
 GANACHE_URL = "http://192.168.111.1:7545"
-web3 = Web3(Web3.HTTPProvider(GANACHE_URL,request_kwargs={'timeout': 60}))
-assert web3.is_connected(), "Ganache not connected"
+def connect():
+    client = Web3(Web3.HTTPProvider(os.getenv("GANACHE_URL", GANACHE_URL),
+                                    request_kwargs={"timeout": 5}))
+    address = Web3.to_checksum_address(os.environ["CONTRACT_ADDRESS"])
+    account = os.getenv("DEPLOYED_ACCOUNT") or client.eth.accounts[0]
+    path = os.path.join(os.path.dirname(__file__), "..", "abi", "IDSLogStorage.json")
+    with open(path) as abi_file:
+        abi = json.load(abi_file)
+    return client, client.eth.contract(address=address, abi=abi), account
 
-# ------------------------------
-# LOAD ACCOUNT
-# ------------------------------
-account = os.getenv("DEPLOYED_ACCOUNT", web3.eth.accounts[0])
 
-# ------------------------------
-# LOAD ABI
-# ------------------------------
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-ABI_PATH = os.path.join(BASE_DIR, "..", "abi", "IDSLogStorage.json")
-
-with open(ABI_PATH, "r") as f:
-    abi = json.load(f)
-
-# ------------------------------
-# LOAD CONTRACT
-# ------------------------------
-contract_address = os.getenv("CONTRACT_ADDRESS")
-
-if not contract_address:
-    raise RuntimeError("CONTRACT_ADDRESS not set in environment")
-
-contract_address = Web3.to_checksum_address(contract_address)
-
-contract = web3.eth.contract(
-    address=contract_address,
-    abi=abi
-)
-
-# ------------------------------
-# MAIN FUNCTION (THIS IS KEY)
-# ------------------------------
-def store_realtime_log(event: dict):
-    """
-    event = {
-        timestamp, src_ip, dst_ip,
-        protocol, attack_type, confidence
-    }
-    """
-
-    key = f"{event['src_ip']}_{event['attack_type']}"
-    now = time.time()
-
-    #-------------------------------------
-    # RATE LIMITING (CROTICAL FIX)
-    #-------------------------------------
-    if key in LAST_WRITE:
-        if now - LAST_WRITE[key] < BLOCKCHAIN_COOLDOWN:
-            return # Skip writing to blockchain
-
-    LAST_WRITE[key] = now
-
+def store_realtime_log(event, connection=None):
+    key = (event["src_ip"], event["attack_type"])
+    now = time.monotonic()
+    if now - LAST_WRITE.get(key, float("-inf")) < BLOCKCHAIN_COOLDOWN:
+        return None
+    web3, contract, account = connection or connect()
     ids_log = {
         "timestamp": event["timestamp"],
         "src_ip": event["src_ip"],
@@ -79,25 +41,12 @@ def store_realtime_log(event: dict):
     log_string = json.dumps(ids_log, sort_keys=True)
     log_hash = hashlib.sha256(log_string.encode()).hexdigest()
 
-    try:
-        tx_hash = contract.functions.storeLog(
-            ids_log["src_ip"],
-            ids_log["dst_ip"],
-            ids_log["protocol"],
-            ids_log["prediction"],
-            ids_log["attack_type"],
-            log_hash
-        ).transact({
-            "from": account,
-            "gas": 3000000
-        })
-
-        #web3.eth.wait_for_transaction_receipt(tx_hash)
-        tx_receipt = web3.eth.wait_for_transaction_receipt(tx_hash)
-
-        # NON-BLOCKING: do NOT wait for receipt
-        print(f"[BLOCKCHAIN] Stored {ids_log['attack_type']} from {ids_log['src_ip']}")
-        return web3.to_hex(tx_hash)
-
-    except Exception as e:
-        print(f"[BLOCKCHAIN ERROR] {e}")
+    tx_hash = contract.functions.storeLog(
+        ids_log["src_ip"], ids_log["dst_ip"], ids_log["protocol"],
+        ids_log["prediction"], ids_log["attack_type"], log_hash
+    ).transact({"from": account, "gas": 3000000})
+    receipt = web3.eth.wait_for_transaction_receipt(tx_hash, timeout=30)
+    if receipt.status != 1:
+        raise RuntimeError("Log transaction reverted")
+    LAST_WRITE[key] = time.monotonic()
+    return web3.to_hex(tx_hash)

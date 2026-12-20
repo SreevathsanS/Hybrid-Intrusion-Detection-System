@@ -12,7 +12,8 @@ class ExpiryEngine:
         block_manager,
         attack_session_manager,
         interval=5,
-        debug=False
+        debug=False,
+        host_aggregator=None
     ):
         self.flow_manager = flow_manager
         self.behavior_engine = behavior_engine
@@ -22,6 +23,7 @@ class ExpiryEngine:
 
         self.interval = interval
         self.debug = debug
+        self.host_aggregator = host_aggregator
 
         self._stop_event = threading.Event()
         self.thread = None
@@ -72,6 +74,9 @@ class ExpiryEngine:
             try:
                 # Flow expiration
                 self.flow_manager.expire_flows()
+
+                if self.host_aggregator:
+                    self.host_aggregator.expire_sources(time.time())
 
                 # Behavior engine cleanup
                 if self.behavior_engine:

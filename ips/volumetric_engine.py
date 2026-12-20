@@ -1,3 +1,4 @@
+from collections import deque
 import time
 import threading
 
@@ -33,32 +34,21 @@ class VolumetricEngine:
         with self.lock:
 
             if src_ip not in self.source_stats:
-                self.source_stats[src_ip] = []
-
-            # Store packet data
-            self.source_stats[src_ip].append(
-                (
-                    now,
-                    packet_info["packet_size"],
-                    packet_info.get("tcp_flags", ""),
-                    packet_info.get("is_forward", True)
-                )
-            )
-
-            self._prune(src_ip, now)
-
-            entries = self.source_stats[src_ip]
-            if not entries:
-                return False, None
-
+                self.source_stats[src_ip] = (deque(), [0] * 5)
+            entries, totals = self.source_stats[src_ip]
+            flags = packet_info.get("tcp_flags", "")
+            direction = packet_info.get("is_forward")
+            delta = (packet_info["packet_size"], "S" in flags, "A" in flags,
+                     direction is True, direction is False)
+            entries.append((now, delta))
+            for i, value in enumerate(delta):
+                totals[i] += value
+            while entries[0][0] < now - self.window_size:
+                _, old = entries.popleft()
+                for i, value in enumerate(old):
+                    totals[i] -= value
             packet_count = len(entries)
-            total_bytes = sum(e[1] for e in entries)
-
-            syn_count = sum(1 for e in entries if "S" in e[2])
-            ack_count = sum(1 for e in entries if "A" in e[2])
-
-            forward_packets = sum(1 for e in entries if e[3])
-            backward_packets = packet_count - forward_packets
+            total_bytes, syn_count, ack_count, forward_packets, backward_packets = totals
 
             # Give a new source a 100 ms observation window. A single
             # packet has no measured interarrival rate.
@@ -111,28 +101,10 @@ class VolumetricEngine:
         return False, None
 
     # ---------------------------------------------------------
-    def _prune(self, src_ip, now):
-        cutoff = now - self.window_size
-        self.source_stats[src_ip] = [
-            entry for entry in self.source_stats[src_ip]
-            if entry[0] >= cutoff
-        ]
-
-    # ---------------------------------------------------------
     def expire_sources(self):
-        now = time.time()
-        cutoff = now - self.window_size
-
+        cutoff = time.time() - self.window_size
         with self.lock:
-            expired_ips = []
-
-            for ip, entries in self.source_stats.items():
-                if not entries:
-                    expired_ips.append(ip)
-                    continue
-
-                if max(e[0] for e in entries) < cutoff:
-                    expired_ips.append(ip)
-
-            for ip in expired_ips:
-                del self.source_stats[ip]
+            for ip in list(self.source_stats):
+                entries, _ = self.source_stats[ip]
+                if entries[-1][0] < cutoff:
+                    del self.source_stats[ip]

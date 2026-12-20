@@ -1,3 +1,4 @@
+from collections import deque
 import time
 import threading
 
@@ -35,15 +36,16 @@ class BehaviorEngine:
         with self.lock:
             if src_ip not in self.source_activity:
                 self.source_activity[src_ip] = {
-                    "ports": [],
-                    "connections": []
+                    "ports": {},
+                    "connections": deque()
                 }
 
             activity = self.source_activity[src_ip]
 
             # Add new activity
-            activity["ports"].append((dst_port, now))
-            activity["connections"].append(now)
+            activity["ports"][dst_port] = now
+            if packet_info.get("new_connection", True):
+                activity["connections"].append(now)
 
             # Remove old entries outside sliding window
             self._prune(activity, now)
@@ -51,7 +53,7 @@ class BehaviorEngine:
             # -------------------------
             # Port Scan Detection
             # -------------------------
-            unique_ports = {p for p, _ in activity["ports"]}
+            unique_ports = activity["ports"]
 
             if len(unique_ports) >= self.port_scan_threshold:
                 return True, "PORT_SCAN"
@@ -70,17 +72,14 @@ class BehaviorEngine:
     def _prune(self, activity, now):
         cutoff = now - self.window_size
 
-        activity["ports"] = [
-            (port, ts) for port, ts in activity["ports"]
-            if ts >= cutoff
-        ]
+        ports = activity["ports"]
+        for port in list(ports):
+            if ports[port] < cutoff:
+                del ports[port]
+        connections = activity["connections"]
+        while connections and connections[0] < cutoff:
+            connections.popleft()
 
-        activity["connections"] = [
-            ts for ts in activity["connections"]
-            if ts >= cutoff
-        ]
-
-    # ---------------------------------------------------------
     # Optional cleanup for memory safety
     # ---------------------------------------------------------
     def expire_sources(self):
@@ -91,11 +90,11 @@ class BehaviorEngine:
             expired_ips = []
 
             for ip, activity in self.source_activity.items():
-                if not activity["connections"]:
+                if not activity["ports"]:
                     expired_ips.append(ip)
                     continue
 
-                if max(activity["connections"]) < cutoff:
+                if max(activity["ports"].values()) < cutoff:
                     expired_ips.append(ip)
 
             for ip in expired_ips:

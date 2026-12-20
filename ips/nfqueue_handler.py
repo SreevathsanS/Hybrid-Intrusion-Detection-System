@@ -108,6 +108,7 @@ class InlineIPS:
             # 1️⃣ BEHAVIOR ENGINE
             # =================================================
             behavior_attack, behavior_type = self.behavior_engine.check({
+                "new_connection": "S" in tcp_flags and "A" not in tcp_flags,
                 "src_ip": src_ip,
                 "dst_port": dst_port,
                 "timestamp": timestamp
