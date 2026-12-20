@@ -1,92 +1,41 @@
+import json
 import xgboost as xgb
 import numpy as np
 import joblib
 
 
+if __package__:
+    from .feature_extractor import CLASSES, FEATURE_NAMES
+else:
+    from feature_extractor import CLASSES, FEATURE_NAMES
+
+
 class MLEngine:
-    FEATURE_NAMES = [
-        "Flow Duration",
-        "Total Packets",
-        "Total Bytes",
-        "Packet Length Mean",
-        "Packet_Size_Var",
-        "Packets_per_sec",
-        "Bytes_per_sec",
-        "Total Fwd Packets",
-        "Total Backward Packets",
-        "Total Length of Fwd Packets",
-        "Total Length of Bwd Packets",
-        "SYN Flag Count",
-        "RST Flag Count",
-        "ACK Flag Count",
-        "PSH Flag Count",
-        "Flow IAT Mean",
-        "Flow IAT Std"
-    ]
+    FEATURE_NAMES = FEATURE_NAMES
 
     def __init__(self, model_path, encoder_path, confidence_threshold=0.80):
-        self.model = None
-        self.encoder = None
         self.confidence_threshold = confidence_threshold
+        self.model = xgb.Booster()
+        self.model.load_model(model_path)
+        if self.model.feature_names != FEATURE_NAMES:
+            raise ValueError("Model feature names or order differ from the IPS schema")
+        self.encoder = joblib.load(encoder_path)
+        config = json.loads(self.model.save_config())["learner"]
+        if config["objective"]["name"] != "multi:softprob":
+            raise ValueError("Expected a multiclass probability model")
+        if int(config["learner_model_param"]["num_class"]) != len(CLASSES) or list(self.encoder.classes_) != CLASSES:
+            raise ValueError("Expected the nine IPS classes in training order")
 
-        self._load_model(model_path)
-        self._load_encoder(encoder_path)
-
-    # ---------------------------------------------------------
-    # Load model
-    # ---------------------------------------------------------
-    def _load_model(self, model_path):
-        try:
-            self.model = xgb.XGBClassifier()
-            self.model.load_model(model_path)
-        except Exception as e:
-            print("ML Engine: Model load failed:", e)
-            self.model = None
-
-    # ---------------------------------------------------------
-    # Load label encoder
-    # ---------------------------------------------------------
-    def _load_encoder(self, encoder_path):
-        try:
-            self.encoder = joblib.load(encoder_path)
-        except Exception as e:
-            print("ML Engine: Encoder load failed:", e)
-            self.encoder = None
-
-    # ---------------------------------------------------------
-    # Predict
-    # ---------------------------------------------------------
     def predict(self, feature_dict):
-        # print(">>> ENTERED ML PREDICT")
+        features = self._prepare_features(feature_dict)
+        probs = self.model.inplace_predict(features)[0]
+        index = int(np.argmax(probs))
+        confidence = float(probs[index])
+        label = self.encoder.inverse_transform([index])[0]
+        return label != "BENIGN" and confidence >= self.confidence_threshold, label, confidence
 
-        if self.model is None or self.encoder is None:
-            return False, None, 0.0
-
-        try:
-            feature_vector = self._prepare_features(feature_dict)
-
-            # Use classifier directly
-            probs = self.model.predict_proba(feature_vector)[0]
-            class_index = int(np.argmax(probs))
-            confidence = float(probs[class_index])
-
-            label = self.encoder.inverse_transform([class_index])[0]
-
-            # print(f"ML RAW: {label} | Confidence: {confidence:.4f}")
-
-            if label != "BENIGN" and confidence >= self.confidence_threshold:
-                return True, label, confidence
-
-            return False, label, confidence
-
-        except Exception as e:
-            print("ML ERROR:", e)
-            return False, None, 0.0
-
-
-    # ---------------------------------------------------------
-    # Feature alignment
-    # ---------------------------------------------------------
     def _prepare_features(self, feature_dict):
-        ordered = [feature_dict.get(name, 0) for name in self.FEATURE_NAMES]
-        return np.array([ordered], dtype=float)
+        values = np.array([[feature_dict[name] for name in self.FEATURE_NAMES]], dtype=float)
+        if not np.isfinite(values).all():
+            raise ValueError("Non-finite IPS feature")
+        return values

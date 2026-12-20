@@ -1,3 +1,4 @@
+import logging
 import time
 from netfilterqueue import NetfilterQueue
 from scapy.all import IP, TCP, UDP
@@ -181,5 +182,5 @@ class InlineIPS:
             packet.accept()
 
         except Exception:
-            # Never allow packet processing to crash IPS
+            logging.exception("IPS packet processing failed, accepting packet")
             packet.accept()

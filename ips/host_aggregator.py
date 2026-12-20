@@ -1,4 +1,4 @@
-import time
+from collections import deque
 import threading
 import numpy as np
 
@@ -15,80 +15,38 @@ class HostAggregator:
         now = packet_info["timestamp"]
 
         with self.lock:
-            if src_ip not in self.host_table:
-                self.host_table[src_ip] = {
-                    "start_time": now,
-                    "last_seen": now,
-                    "total_packets": 0,
-                    "total_bytes": 0,
-                    "syn_count": 0,
-                    "ack_count": 0,
-                    "rst_count": 0,
-                    "psh_count": 0,
-                    "iat_list": [],
-                    "packet_times": []
-                }
-
-            host = self.host_table[src_ip]
-
-            # Update time
-            if host["last_seen"] is not None:
-                iat = now - host["last_seen"]
-                host["iat_list"].append(iat)
-
-            host["last_seen"] = now
-            host["total_packets"] += 1
-            host["total_bytes"] += packet_info["packet_size"]
-            host["packet_times"].append(now)
-
-            # TCP flags
-            flags = packet_info.get("tcp_flags", "")
-            if "S" in flags:
-                host["syn_count"] += 1
-            if "A" in flags:
-                host["ack_count"] += 1
-            if "R" in flags:
-                host["rst_count"] += 1
-            if "P" in flags:
-                host["psh_count"] += 1
-
-            # Remove old packets outside window
-            host["packet_times"] = [
-                t for t in host["packet_times"]
-                if now - t <= self.window_size
-            ]
-
-            # Trigger ML if enough activity
-            if len(host["packet_times"]) > 20:
-                return self._extract_features(host)
-
+            packets = self.host_table.setdefault(src_ip, deque())
+            packets.append((now, packet_info["packet_size"], packet_info.get("tcp_flags", "")))
+            while packets and now - packets[0][0] > self.window_size:
+                packets.popleft()
+            if len(packets) > 20:
+                return self._extract_features(packets)
         return None
-    
-    def _extract_features(self, host):
 
-        duration = max(host["last_seen"] - host["start_time"], 1e-6)
-
-        packets_per_sec = host["total_packets"] / duration
-        bytes_per_sec = host["total_bytes"] / duration
-
-        iat_array = np.array(host["iat_list"]) if host["iat_list"] else np.array([0])
+    def _extract_features(self, packets):
+        times, sizes, flags = zip(*packets)
+        duration = max(times[-1] - times[0], 1e-6)
+        total = sum(sizes)
+        iat_array = np.diff(times) * 1_000_000
+        packets_per_sec = len(packets) / duration
+        bytes_per_sec = total / duration
 
         return {
             "Flow Duration": duration * 1_000_000,
-            "Total Packets": host["total_packets"],
-            "Total Bytes": host["total_bytes"],
-            "Packet Length Mean": 0,
-            "Packet_Size_Var": 0,
+            "Total Packets": len(packets),
+            "Total Bytes": total,
+            "Packet Length Mean": float(np.mean(sizes)),
+            "Packet_Size_Var": float(np.var(sizes)),
             "Packets_per_sec": packets_per_sec,
             "Bytes_per_sec": bytes_per_sec,
-            "Total Fwd Packets": host["total_packets"],
+            "Total Fwd Packets": len(packets),
             "Total Backward Packets": 0,
-            "Total Length of Fwd Packets": host["total_bytes"],
+            "Total Length of Fwd Packets": total,
             "Total Length of Bwd Packets": 0,
-            "SYN Flag Count": host["syn_count"],
-            "RST Flag Count": host["rst_count"],
-            "ACK Flag Count": host["ack_count"],
-            "PSH Flag Count": host["psh_count"],
+            "SYN Flag Count": sum("S" in value for value in flags),
+            "RST Flag Count": sum("R" in value for value in flags),
+            "ACK Flag Count": sum("A" in value for value in flags),
+            "PSH Flag Count": sum("P" in value for value in flags),
             "Flow IAT Mean": float(np.mean(iat_array)),
             "Flow IAT Std": float(np.std(iat_array)),
         }

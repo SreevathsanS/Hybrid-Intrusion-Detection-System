@@ -5,3 +5,5 @@ training_pipeline/pcaps/
 ids_env/
 __pycache__/
 logs/*.jsonl
+
+/trained/

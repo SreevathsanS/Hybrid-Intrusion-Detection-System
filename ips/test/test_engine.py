@@ -1,33 +1,27 @@
-# test_engine.py
+import unittest
+from pathlib import Path
 
-import time
-from flow_manager import FlowManager
-from expiry_engine import ExpiryEngine
-from ml_engine import MLEngine
-import os
+from ips.feature_extractor import CLASSES, FEATURE_NAMES
+from ips.ml_engine import MLEngine
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-flow_manager = FlowManager(flow_timeout=5)
-ml_engine = MLEngine("cicids2017_ips_network_only.json")
-engine = ExpiryEngine(flow_manager,ml_engine)
 
-engine.start()
+class EngineTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        root = Path(__file__).resolve().parents[1]
+        cls.engine = MLEngine(root / "ips_multiclass_enhanced_model.json",
+                              root / "ips_label_enhanced_encoder.pkl")
 
-# Simulate traffic
-for i in range(5):
-    flow_manager.add_or_update_flow(
-        "192.168.1.10",
-        "192.168.1.20",
-        1234,
-        80,
-        "TCP",
-        500
-    )
-    time.sleep(1)
+    def test_saved_model_prediction(self):
+        values = [500000, 2, 160, 80, 400, 4, 320, 1, 1, 60, 100, 1, 0, 1, 0, 500000, 0]
+        features = dict(zip(FEATURE_NAMES, values))
+        attack, label, confidence = self.engine.predict(dict(reversed(features.items())))
+        self.assertIn(label, CLASSES)
+        self.assertTrue(0 <= confidence <= 1)
+        self.assertEqual(attack, label != "BENIGN" and confidence >= 0.8)
 
-print("Traffic sent. Waiting for auto-expiry...")
-
-time.sleep(10)
-
-engine.stop()
-print("Engine stopped.")
+    def test_invalid_features(self):
+        with self.assertRaises(KeyError):
+            self.engine.predict({})
+        with self.assertRaises(ValueError):
+            self.engine.predict(dict.fromkeys(FEATURE_NAMES, float("nan")))

@@ -48,6 +48,7 @@ class FlowManager:
 
             if key not in self.flow_table:
                 self.flow_table[key] = self._create_new_flow(now)
+                self.flow_table[key]["origin"] = (packet_info["src_ip"], packet_info["src_port"])
 
             flow = self.flow_table[key]
 
@@ -55,10 +56,10 @@ class FlowManager:
             is_forward = (
                 packet_info["src_ip"],
                 packet_info["src_port"]
-            ) == (key[0], key[2])
+            ) == flow["origin"]
 
             # IAT
-            if flow["last_seen"] is not None:
+            if flow["total_packets"] > 0:
                 iat = (now - flow["last_seen"]) * 1_000_000
                 flow["iat_list"].append(iat)
                 if len(flow["iat_list"]) > 200:
