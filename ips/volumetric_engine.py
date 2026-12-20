@@ -60,7 +60,9 @@ class VolumetricEngine:
             forward_packets = sum(1 for e in entries if e[3])
             backward_packets = packet_count - forward_packets
 
-            duration = max(now - entries[0][0], 1e-6)
+            # Give a new source a 100 ms observation window. A single
+            # packet has no measured interarrival rate.
+            duration = max(now - entries[0][0], min(0.1, self.window_size))
 
             pps = packet_count / duration
             bps = total_bytes / duration

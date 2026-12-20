@@ -1,0 +1,342 @@
+{
+  "known": {
+    "fresh": {
+      "tp": 37326,
+      "fp": 174,
+      "tn": 161304,
+      "fn": 1196,
+      "accuracy": 0.99315,
+      "recall": 0.9689528061886714,
+      "fpr": 0.0010775461672797532,
+      "precision": 0.99536,
+      "flagged_total": {
+        "BENIGN": [
+          174,
+          161478
+        ],
+        "DDoS": [
+          9612,
+          9643
+        ],
+        "DoS GoldenEye": [
+          651,
+          773
+        ],
+        "DoS Hulk": [
+          13281,
+          14081
+        ],
+        "DoS Slowhttptest": [
+          400,
+          427
+        ],
+        "DoS slowloris": [
+          420,
+          435
+        ],
+        "FTP-Patator": [
+          637,
+          676
+        ],
+        "PortScan": [
+          12095,
+          12101
+        ],
+        "SSH-Patator": [
+          230,
+          386
+        ]
+      }
+    },
+    "fresh_union": {
+      "tp": 37636,
+      "fp": 176,
+      "tn": 161302,
+      "fn": 886,
+      "accuracy": 0.99469,
+      "recall": 0.9770001557551529,
+      "fpr": 0.0010899317554094055,
+      "precision": 0.9953453929969321,
+      "flagged_total": {
+        "BENIGN": [
+          176,
+          161478
+        ],
+        "DDoS": [
+          9626,
+          9643
+        ],
+        "DoS GoldenEye": [
+          663,
+          773
+        ],
+        "DoS Hulk": [
+          13431,
+          14081
+        ],
+        "DoS Slowhttptest": [
+          420,
+          427
+        ],
+        "DoS slowloris": [
+          428,
+          435
+        ],
+        "FTP-Patator": [
+          671,
+          676
+        ],
+        "PortScan": [
+          12099,
+          12101
+        ],
+        "SSH-Patator": [
+          298,
+          386
+        ]
+      }
+    },
+    "saved": {
+      "tp": 37405,
+      "fp": 137,
+      "tn": 161341,
+      "fn": 1117,
+      "accuracy": 0.99373,
+      "recall": 0.9710035823685167,
+      "fpr": 0.0008484127868811851,
+      "precision": 0.9963507538223856,
+      "flagged_total": {
+        "BENIGN": [
+          137,
+          161478
+        ],
+        "DDoS": [
+          9619,
+          9643
+        ],
+        "DoS GoldenEye": [
+          681,
+          773
+        ],
+        "DoS Hulk": [
+          13330,
+          14081
+        ],
+        "DoS Slowhttptest": [
+          367,
+          427
+        ],
+        "DoS slowloris": [
+          433,
+          435
+        ],
+        "FTP-Patator": [
+          639,
+          676
+        ],
+        "PortScan": [
+          12097,
+          12101
+        ],
+        "SSH-Patator": [
+          239,
+          386
+        ]
+      }
+    },
+    "saved_union": {
+      "tp": 37705,
+      "fp": 144,
+      "tn": 161334,
+      "fn": 817,
+      "accuracy": 0.995195,
+      "recall": 0.9787913400134988,
+      "fpr": 0.0008917623453349682,
+      "precision": 0.9961954080689054,
+      "flagged_total": {
+        "BENIGN": [
+          144,
+          161478
+        ],
+        "DDoS": [
+          9630,
+          9643
+        ],
+        "DoS GoldenEye": [
+          682,
+          773
+        ],
+        "DoS Hulk": [
+          13458,
+          14081
+        ],
+        "DoS Slowhttptest": [
+          425,
+          427
+        ],
+        "DoS slowloris": [
+          434,
+          435
+        ],
+        "FTP-Patator": [
+          673,
+          676
+        ],
+        "PortScan": [
+          12100,
+          12101
+        ],
+        "SSH-Patator": [
+          303,
+          386
+        ]
+      }
+    }
+  },
+  "other": {
+    "fresh": {
+      "tp": 0,
+      "fp": 0,
+      "tn": 0,
+      "fn": 1053,
+      "accuracy": 0.0,
+      "recall": 0.0,
+      "fpr": null,
+      "precision": null,
+      "flagged_total": {
+        "Bot": [
+          0,
+          489
+        ],
+        "Heartbleed": [
+          0,
+          3
+        ],
+        "Infiltration": [
+          0,
+          13
+        ],
+        "Web Attack - Brute Force": [
+          0,
+          381
+        ],
+        "Web Attack - Sql Injection": [
+          0,
+          4
+        ],
+        "Web Attack - XSS": [
+          0,
+          163
+        ]
+      }
+    },
+    "fresh_union": {
+      "tp": 237,
+      "fp": 0,
+      "tn": 0,
+      "fn": 816,
+      "accuracy": 0.22507122507122507,
+      "recall": 0.22507122507122507,
+      "fpr": null,
+      "precision": 1.0,
+      "flagged_total": {
+        "Bot": [
+          198,
+          489
+        ],
+        "Heartbleed": [
+          1,
+          3
+        ],
+        "Infiltration": [
+          0,
+          13
+        ],
+        "Web Attack - Brute Force": [
+          38,
+          381
+        ],
+        "Web Attack - Sql Injection": [
+          0,
+          4
+        ],
+        "Web Attack - XSS": [
+          0,
+          163
+        ]
+      }
+    },
+    "saved": {
+      "tp": 0,
+      "fp": 0,
+      "tn": 0,
+      "fn": 1053,
+      "accuracy": 0.0,
+      "recall": 0.0,
+      "fpr": null,
+      "precision": null,
+      "flagged_total": {
+        "Bot": [
+          0,
+          489
+        ],
+        "Heartbleed": [
+          0,
+          3
+        ],
+        "Infiltration": [
+          0,
+          13
+        ],
+        "Web Attack - Brute Force": [
+          0,
+          381
+        ],
+        "Web Attack - Sql Injection": [
+          0,
+          4
+        ],
+        "Web Attack - XSS": [
+          0,
+          163
+        ]
+      }
+    },
+    "saved_union": {
+      "tp": 237,
+      "fp": 0,
+      "tn": 0,
+      "fn": 816,
+      "accuracy": 0.22507122507122507,
+      "recall": 0.22507122507122507,
+      "fpr": null,
+      "precision": 1.0,
+      "flagged_total": {
+        "Bot": [
+          198,
+          489
+        ],
+        "Heartbleed": [
+          1,
+          3
+        ],
+        "Infiltration": [
+          0,
+          13
+        ],
+        "Web Attack - Brute Force": [
+          38,
+          381
+        ],
+        "Web Attack - Sql Injection": [
+          0,
+          4
+        ],
+        "Web Attack - XSS": [
+          0,
+          163
+        ]
+      }
+    }
+  }
+}

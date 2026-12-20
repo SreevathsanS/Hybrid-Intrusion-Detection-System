@@ -1,10 +1,11 @@
+import logging
 import time
 import threading
 import numpy as np
 
 
 class FlowManager:
-    def __init__(self, packet_threshold=10, flow_timeout=20, ml_engine=None):
+    def __init__(self, packet_threshold=10, flow_timeout=20, ml_engine=None, completed_detector=None):
         self.flow_table = {}
         self.lock = threading.RLock()
 
@@ -13,6 +14,7 @@ class FlowManager:
 
         # NEW: Needed for post-expiry classification
         self.ml_engine = ml_engine
+        self.completed_detector = completed_detector
 
     # ---------------------------------------------------------
     # Canonical bidirectional flow key
@@ -49,6 +51,8 @@ class FlowManager:
             if key not in self.flow_table:
                 self.flow_table[key] = self._create_new_flow(now)
                 self.flow_table[key]["origin"] = (packet_info["src_ip"], packet_info["src_port"])
+
+                self.flow_table[key]["destination_port"] = packet_info["dst_port"]
 
             flow = self.flow_table[key]
 
@@ -190,26 +194,23 @@ class FlowManager:
                 if now - flow["last_seen"] > self.flow_timeout
             ]
 
-            for key in expired_keys:
+            expired = [self.flow_table.pop(key) for key in expired_keys]
 
-                flow = self.flow_table[key]
-
-                # -----------------------------
-                # POST-FLOW CLASSIFICATION
-                # -----------------------------
+        # Never hold the packet-processing lock during inference.
+        for start in range(0, len(expired), 1024):
+            records = []
+            for flow in expired[start:start + 1024]:
                 if flow.get("blocked") and self.ml_engine is not None:
-
-                    print(f"\n[POST-FLOW ML] Classifying expired flow: {key}")
-
-                    features = self._extract_features(flow)
-
                     try:
-                        is_attack, label, confidence = self.ml_engine.predict(features)
-
-                        print(f"[FINAL CLASSIFICATION] {label} | {confidence:.4f}")
-
-                    except Exception as e:
-                        print("Post-flow ML error:", e)
-
-                # Remove flow
-                del self.flow_table[key]
+                        _, label, confidence = self.ml_engine.predict(self._extract_features(flow))
+                        logging.info("Post-flow classification %s %.4f", label, confidence)
+                    except Exception:
+                        logging.exception("Post-flow classification failed")
+                if self.completed_detector is not None:
+                    records.append((flow["origin"], flow["destination_port"],
+                                    self._extract_features(flow)))
+            if records:
+                try:
+                    self.completed_detector.inspect(records)
+                except Exception:
+                    logging.exception("Completed-flow alert batch failed")

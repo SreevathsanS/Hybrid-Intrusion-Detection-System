@@ -8,6 +8,7 @@ import time
 import threading
 
 from flow_manager import FlowManager
+from completed_detector import CompletedDetector
 from behavior_engine import BehaviorEngine
 from volumetric_engine import VolumetricEngine
 from ml_engine import MLEngine
@@ -245,6 +246,7 @@ if __name__ == "__main__":
     # -----------------------------------------------------
     flow_manager = FlowManager(
         packet_threshold=5,
+        completed_detector=CompletedDetector(),
         flow_timeout=FLOW_TIMEOUT
     )
 
