@@ -5,8 +5,23 @@ from collections import Counter,defaultdict
 import os
 import json
 
-# 🔴 CHANGE ONLY THIS IF YOUR WINDOWS PATH IS DIFFERENT
-STATUS_FILE = r"D:\IDS-hybrid\ips\logs\system_status.json"
+from pathlib import Path
+import time
+
+LOG_DIR = Path(os.environ.get("IDS_LOG_DIR") or Path(__file__).resolve().parents[1] / "ips" / "logs")
+STATUS_FILE = LOG_DIR / "system_status.json"
+ATTACK_LOG_FILE = LOG_DIR / "attack_summary_log.jsonl"
+LIVE_ATTACK_FILE = LOG_DIR / "live_attacks.json"
+BLOCKCHAIN_STATUS_FILE = LOG_DIR / "blockchain_status.json"
+
+
+def fresh(path):
+    # Sensor files are normally rewritten every 1–3 seconds.
+    try:
+        return time.time() - os.path.getmtime(path) <= 15
+    except OSError:
+        return False
+
 
 def read_status():
     """
@@ -14,7 +29,7 @@ def read_status():
     Returns safe fallback if file not available.
     """
 
-    if not os.path.exists(STATUS_FILE):
+    if not fresh(STATUS_FILE):
         return {
             "system_state": "OFFLINE",
             "blocked_ips": [],
@@ -39,7 +54,6 @@ def read_status():
             "active_blocks": {}
         }
 
-ATTACK_LOG_FILE = r"D:\IDS-hybrid\ips\logs\attack_summary_log.jsonl"
 
 
 def read_recent_attacks(limit=50):
@@ -97,10 +111,9 @@ def get_attack_timeline():
 
 
 
-BLOCKCHAIN_STATUS_FILE = r"D:\IDS-hybrid\ips\logs\blockchain_status.json"
 
 def read_blockchain_status():
-    if not os.path.exists(BLOCKCHAIN_STATUS_FILE):
+    if not fresh(BLOCKCHAIN_STATUS_FILE):
         return {"connected": False, "block_number": None}
 
     try:
@@ -110,10 +123,9 @@ def read_blockchain_status():
         return {"connected": False, "block_number": None}
     
 
-LIVE_ATTACK_FILE = r"D:\IDS-hybrid\ips\logs\live_attacks.json"
 
 def read_live_attacks():
-    if not os.path.exists(LIVE_ATTACK_FILE):
+    if not fresh(LIVE_ATTACK_FILE):
         return []
 
     try:

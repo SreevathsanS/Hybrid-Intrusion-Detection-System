@@ -1,70 +1,27 @@
-# Getting Started with Create React App
+# Sentinel · Hybrid IDS dashboard
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+Run with Node 24 and npm from this directory.
 
-## Available Scripts
+```sh
+npm ci
+npm start
+```
 
-In the project directory, you can run:
+Open [Demo mode](http://localhost:3000/?demo=1) to explore simulated events without the sensor. Live mode connects to the current hostname on port 8001 at /ws/live. Set REACT_APP_WS_URL before starting or building to use a different WebSocket endpoint. HTTPS pages require WSS. Keep the live service on a trusted private network.
 
-### `npm start`
+From the repository root, run the dashboard API in a Python environment with FastAPI and uvicorn[standard] installed.
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+```sh
+python -m uvicorn dashboard_backend.main:app --host 127.0.0.1 --port 8001
+```
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+The backend reads ips/logs by default. Set IDS_LOG_DIR to the absolute shared log directory before starting the API if the sensor runs elsewhere. System, blockchain and active-session files older than 15 seconds are considered stale. Check clock synchronization between the sensor and host.
 
-### `npm test`
+The timeline covers up to 500 completed sessions and ends at the latest logged minute. The distribution uses up to 200 records. History search and transaction details cover the latest 20 sessions. The chain view shows hashes only when present in the source logs. The asynchronous IPS logger does not backfill transaction hashes into existing local records. JSON export saves the current snapshot, including source addresses.
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+Run tests and build with:
 
-### `npm run build`
-
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
-
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
-
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
-
-### `npm run eject`
-
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
-
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
-
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+```sh
+npm test -- --watchAll=false --runInBand
+npm run build
+```
